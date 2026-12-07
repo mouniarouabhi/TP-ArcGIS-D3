@@ -1,0 +1,1813 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Algerian Wilayas Dashboard | ArcGIS + D3.js</title>
+
+  <!-- ArcGIS Maps SDK CSS -->
+  <link rel="stylesheet"
+        href="https://js.arcgis.com/5.2/esri/themes/light/main.css">
+
+  <!-- ArcGIS CDN -->
+  <script type="module" src="https://js.arcgis.com/5.2/"></script>
+
+  <!-- D3.js -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #1d2939;
+      background: #f3f6fa;
+    }
+
+    /* HEADER */
+
+    .page-header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 22px 28px;
+      background: #ffffff;
+      border-bottom: 1px solid #dce3eb;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      color: #087e8b;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 1.3px;
+    }
+
+    h1 {
+      margin: 0;
+      color: #173b5e;
+      font-size: clamp(22px, 3vw, 30px);
+    }
+
+    .subtitle {
+      margin: 7px 0 0;
+      color: #667085;
+      font-size: 14px;
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .control {
+      display: grid;
+      gap: 6px;
+      min-width: 215px;
+      color: #344054;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    select {
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: white;
+      color: #1d2939;
+      font: inherit;
+    }
+
+    /* DASHBOARD LAYOUT */
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 18px;
+      padding: 20px;
+      align-items: stretch;
+    }
+
+    .panel {
+      min-width: 0;
+      min-height: 0;
+      height: clamp(540px, calc(100vh - 190px), 820px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid #e1e7ef;
+      border-radius: 12px;
+      background: white;
+      box-shadow: 0 2px 8px rgba(16, 24, 40, 0.04);
+    }
+
+    .panel-heading {
+      padding: 16px 18px 8px;
+    }
+
+    .panel-heading h2 {
+      margin: 0;
+      color: #173b5e;
+      font-size: 18px;
+    }
+
+    .panel-heading p {
+      margin: 5px 0 0;
+      color: #667085;
+      font-size: 12px;
+    }
+
+    /* MAP */
+
+    #viewDiv {
+      position: relative;
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    #fisheyeLens {
+      position: absolute;
+      z-index: 5;
+      visibility: hidden;
+      width: 190px;
+      height: 190px;
+      border: 4px solid #ffffff;
+      border-radius: 50%;
+      overflow: hidden;
+      box-shadow: 0 4px 18px rgba(16, 24, 40, 0.42);
+      pointer-events: none;
+      background: #ffffff;
+    }
+
+    #fisheyeLensMap {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* BAR CHART */
+
+    #chart {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 4px 12px 0;
+    }
+
+    #chart svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .bar {
+      cursor: pointer;
+      transition: opacity 150ms ease;
+    }
+
+    .bar:hover {
+      filter: brightness(0.9);
+    }
+
+    .bar.selected {
+      stroke: #182230;
+      stroke-width: 3px;
+    }
+
+    /* PIE CHART */
+
+    #pieChart {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 5px 14px 12px;
+      overflow: auto;
+    }
+
+    #pieChart[hidden],
+    #bubbleChart[hidden] {
+      display: none;
+    }
+
+    #pieChart svg {
+      display: block;
+      width: min(100%, 275px);
+      max-height: 100%;
+      height: auto;
+      flex: 0 1 275px;
+    }
+
+    .pie-slice {
+      cursor: pointer;
+      transition: opacity 150ms ease;
+    }
+
+    .pie-slice:hover {
+      filter: brightness(0.94);
+    }
+
+    #pieLegend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(120px, 1fr));
+      gap: 5px;
+      flex: 1 1 240px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      padding: 5px 4px;
+      background: transparent;
+      color: #344054;
+      font: 11px Arial, sans-serif;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .legend-item.selected {
+      border-color: #1d2939;
+      background: #f1f6fb;
+      font-weight: bold;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex: 0 0 10px;
+    }
+
+    /* BUBBLE CHART */
+
+    #bubbleChart {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px 12px;
+      overflow: hidden;
+    }
+
+    #bubbleChart svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      touch-action: none;
+    }
+
+    .bubble-node {
+      cursor: grab;
+    }
+
+    .bubble-node:active {
+      cursor: grabbing;
+    }
+
+    .bubble {
+      cursor: grab;
+      transition: stroke-width 150ms ease;
+    }
+
+    .bubble:hover {
+      filter: brightness(0.9);
+    }
+
+    .bubble.selected {
+      stroke: #182230;
+      stroke-width: 4px;
+    }
+
+    .bubble-label {
+      pointer-events: none;
+      fill: #ffffff;
+      font-weight: bold;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+
+    /* AXES */
+
+    .axis path,
+    .axis line {
+      stroke: #98a2b3;
+    }
+
+    .axis text {
+      fill: #475467;
+      font-size: 10px;
+    }
+
+    .axis-label {
+      fill: #344054;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    /* SELECTION */
+
+    .selection-info {
+      margin: 0 18px 18px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: #f1f6fb;
+      color: #344054;
+      font-size: 13px;
+    }
+
+    footer {
+      padding: 0 22px 20px;
+      color: #667085;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 850px) {
+      .page-header {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .header-controls {
+        flex-direction: column;
+      }
+
+      .control {
+        max-width: 320px;
+      }
+
+      .dashboard {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .panel {
+        height: 480px;
+        min-height: 480px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- =====================================================
+       HEADER
+  ====================================================== -->
+
+  <header class="page-header">
+
+    <div>
+      <p class="eyebrow">GEOGRAPHIC DATA VISUALIZATION</p>
+
+      <h1>Algerian Wilayas Dashboard</h1>
+
+      <p class="subtitle">
+        Three linked views using ArcGIS Maps SDK and D3.js
+      </p>
+    </div>
+
+    <div class="header-controls">
+
+      <label class="control" for="metricSelect">
+        <span>Choose an indicator</span>
+
+        <select id="metricSelect">
+          <option value="population">Population (millions)</option>
+          <option value="unemployment">Unemployment (%)</option>
+        </select>
+      </label>
+
+      <label class="control" for="chartTypeSelect">
+        <span>Choose a chart</span>
+
+        <select id="chartTypeSelect">
+          <option value="bar">Bar chart</option>
+          <option value="pie">Pie chart</option>
+          <option value="bubble">Bubble chart</option>
+        </select>
+      </label>
+
+    </div>
+  </header>
+
+
+  <!-- =====================================================
+       DASHBOARD
+  ====================================================== -->
+
+  <main class="dashboard">
+
+    <!-- MAP PANEL -->
+
+    <section class="panel map-panel">
+
+      <div class="panel-heading">
+        <h2>Interactive map</h2>
+        <p>Marker size = chosen indicator, colour = wilaya. Click a marker to select it (click again to deselect).</p>
+      </div>
+
+      <div id="viewDiv">
+
+        <div id="fisheyeLens" aria-hidden="true">
+          <div id="fisheyeLensMap"></div>
+        </div>
+
+      </div>
+
+      <p id="mapSelection" class="selection-info">
+        Selected wilaya: none
+      </p>
+
+    </section>
+
+
+    <!-- CHART PANEL -->
+
+    <section class="panel chart-panel">
+
+      <div class="panel-heading">
+        <h2 id="chartTitle">Population by wilaya</h2>
+
+        <p id="chartHint">
+          Move the pointer over the map to use the circular fisheye magnifier.
+          Click a bar to select a wilaya.
+        </p>
+      </div>
+
+      <div id="chart"></div>
+
+      <div id="pieChart" hidden>
+        <div id="pieLegend"></div>
+      </div>
+
+      <div id="bubbleChart" hidden
+           aria-label="Bubble chart showing population by wilaya">
+      </div>
+
+      <p id="selectionInfo" class="selection-info">
+        Selected wilaya: none
+      </p>
+
+    </section>
+
+  </main>
+
+
+  <footer>
+    Teaching dataset only. Population and unemployment values are illustrative,
+    not official statistics. Coordinates are approximate city-centre locations.
+  </footer>
+
+
+  <!-- =====================================================
+       JAVASCRIPT APPLICATION
+  ====================================================== -->
+
+  <script type="module">
+
+    // =====================================================
+    // 1. LOAD ARCGIS MODULES
+    // =====================================================
+
+    const [
+      EsriMap,
+      MapView,
+      GraphicsLayer,
+      Graphic,
+      Point,
+      SimpleMarkerSymbol
+    ] = await $arcgis.import([
+
+      "@arcgis/core/Map.js",
+      "@arcgis/core/views/MapView.js",
+      "@arcgis/core/layers/GraphicsLayer.js",
+      "@arcgis/core/Graphic.js",
+      "@arcgis/core/geometry/Point.js",
+      "@arcgis/core/symbols/SimpleMarkerSymbol.js"
+
+    ]);
+
+    const d3 = window.d3;
+
+
+    // =====================================================
+    // 2. DATA
+    // =====================================================
+
+    const data = [
+
+      {
+        wilaya: "Algiers",
+        longitude: 3.0588,
+        latitude: 36.7538,
+        population: 3.00,
+        unemployment: 11.0
+      },
+
+      {
+        wilaya: "Oran",
+        longitude: -0.6417,
+        latitude: 35.6971,
+        population: 1.60,
+        unemployment: 12.5
+      },
+
+      {
+        wilaya: "Constantine",
+        longitude: 6.6147,
+        latitude: 36.3650,
+        population: 0.95,
+        unemployment: 13.0
+      },
+
+      {
+        wilaya: "Annaba",
+        longitude: 7.7667,
+        latitude: 36.9000,
+        population: 0.65,
+        unemployment: 10.5
+      },
+
+      {
+        wilaya: "Tlemcen",
+        longitude: -1.3167,
+        latitude: 34.8828,
+        population: 0.75,
+        unemployment: 14.0
+      },
+
+      {
+        wilaya: "Bejaia",
+        longitude: 5.0667,
+        latitude: 36.7500,
+        population: 0.90,
+        unemployment: 9.5
+      },
+
+      {
+        wilaya: "Setif",
+        longitude: 5.4000,
+        latitude: 36.1900,
+        population: 1.00,
+        unemployment: 12.0
+      },
+
+      {
+        wilaya: "Ghardaia",
+        longitude: 3.6736,
+        latitude: 32.4902,
+        population: 0.45,
+        unemployment: 8.5
+      },
+
+      {
+        wilaya: "Tizi Ouzou",
+        longitude: 4.0490,
+        latitude: 36.7118,
+        population: 1.20,
+        unemployment: 10.8
+      }
+
+    ];
+
+
+    // =====================================================
+    // 3. CONSISTENT COLORS
+    // =====================================================
+
+    const color = d3.scaleOrdinal()
+      .domain(data.map(d => d.wilaya))
+      .range(d3.schemeTableau10);
+
+
+    // =====================================================
+    // 4. GLOBAL VARIABLES AND ELEMENTS
+    // =====================================================
+
+    let selectedWilaya = null;
+    let currentMetric = "population";
+
+    const metricSelect =
+      document.getElementById("metricSelect");
+
+    const chartTypeSelect =
+      document.getElementById("chartTypeSelect");
+
+    const chartContainer =
+      document.getElementById("chart");
+
+    const pieContainer =
+      document.getElementById("pieChart");
+
+    const bubbleContainer =
+      document.getElementById("bubbleChart");
+
+    const chartHint =
+      document.getElementById("chartHint");
+
+    const chartTitle =
+      document.getElementById("chartTitle");
+
+    const selectionInfo =
+      document.getElementById("selectionInfo");
+
+    const mapSelection =
+      document.getElementById("mapSelection");
+
+
+    // =====================================================
+    // 5. CREATE THE ARCGIS MAP
+    // =====================================================
+
+    const graphicsLayer = new GraphicsLayer({
+      title: "Algerian wilayas"
+    });
+
+    const map = new EsriMap({
+      basemap: "streets-vector",
+      layers: [graphicsLayer]
+    });
+
+    const view = new MapView({
+      container: "viewDiv",
+      map: map,
+      center: [3, 35.5],
+      zoom: 4.7
+    });
+
+
+    const graphicByWilaya = new Map();
+
+
+    const markerScale = d3.scaleSqrt().range([8, 26]);
+
+    function updateMarkerScale() {
+      markerScale.domain([0, d3.max(data, d => d[currentMetric])]);
+    }
+
+    function markerSize(name) {
+      return markerScale(data.find(d => d.wilaya === name)[currentMetric]);
+    }
+
+    updateMarkerScale();
+
+    function createMarkerSymbol(wilayaName, isSelected) {
+
+      return new SimpleMarkerSymbol({
+
+        style: "circle",
+
+        color: color(wilayaName),
+
+        size: markerSize(wilayaName) + (isSelected ? 6 : 0),
+
+        outline: {
+          color: isSelected ? "#182230" : "#ffffff",
+          width: isSelected ? 3.5 : 1.5
+        }
+
+      });
+
+    }
+
+
+    // Add markers to the map.
+
+    data.forEach(function(d) {
+
+      const point = new Point({
+        longitude: d.longitude,
+        latitude: d.latitude
+      });
+
+      const marker = new Graphic({
+
+        geometry: point,
+
+        symbol: createMarkerSymbol(d.wilaya, false),
+
+        attributes: {
+          wilaya: d.wilaya,
+          population: d.population,
+          unemployment: d.unemployment
+        },
+
+        popupTemplate: {
+
+          title: "{wilaya}",
+
+          content:
+            "Population: {population} million<br>" +
+            "Unemployment: {unemployment}%"
+
+        }
+
+      });
+
+      graphicsLayer.add(marker);
+
+      graphicByWilaya.set(d.wilaya, marker);
+
+    });
+
+
+    // =====================================================
+    // 6. CIRCULAR FISHEYE MAGNIFIER
+    // =====================================================
+
+    const lensElement =
+      document.getElementById("fisheyeLens");
+
+    const lensElementMap =
+      document.getElementById("fisheyeLensMap");
+
+    const lensSize = 190;
+    const lensZoomOffset = 1.6;
+
+    let lensReady = false;
+    let lastLensPoint = null;
+
+
+    const lensGraphicsLayer = new GraphicsLayer({
+      title: "Magnified wilaya markers"
+    });
+
+    const lensMap = new EsriMap({
+      basemap: "streets-vector",
+      layers: [lensGraphicsLayer]
+    });
+
+    const lensView = new MapView({
+
+      container: lensElementMap,
+
+      map: lensMap,
+
+      center: [3, 35.5],
+
+      zoom: 6.3,
+
+      ui: {
+        components: []
+      },
+
+      constraints: {
+        minZoom: 2,
+        maxZoom: 18
+      }
+
+    });
+
+
+    const lensGraphicByWilaya = new Map();
+
+
+    data.forEach(function(d) {
+
+      const marker = new Graphic({
+
+        geometry: new Point({
+          longitude: d.longitude,
+          latitude: d.latitude
+        }),
+
+        symbol: createMarkerSymbol(d.wilaya, false),
+
+        attributes: {
+          wilaya: d.wilaya
+        }
+
+      });
+
+      lensGraphicsLayer.add(marker);
+
+      lensGraphicByWilaya.set(d.wilaya, marker);
+
+    });
+
+
+    lensView.when().then(function() {
+
+      lensReady = true;
+
+      lensView.zoom = view.zoom + lensZoomOffset;
+
+      if (lastLensPoint) {
+        moveLensTo(lastLensPoint.x, lastLensPoint.y);
+      }
+
+    }).catch(function(error) {
+
+      console.error(
+        "The map magnifier could not be initialized:",
+        error
+      );
+
+    });
+
+
+    function moveLensTo(x, y) {
+
+      const viewWidth = view.width;
+      const viewHeight = view.height;
+
+      const radius = lensSize / 2;
+
+      const lensX = Math.max(
+        radius,
+        Math.min(viewWidth - radius, x)
+      );
+
+      const lensY = Math.max(
+        radius,
+        Math.min(viewHeight - radius, y)
+      );
+
+      lensElement.style.left =
+        `${lensX - radius}px`;
+
+      lensElement.style.top =
+        `${lensY - radius}px`;
+
+      lensElement.style.visibility = "visible";
+
+
+      const mapPoint = view.toMap({
+        x: x,
+        y: y
+      });
+
+      if (!mapPoint || !lensReady) return;
+
+      lensView.center = mapPoint;
+
+      lensView.zoom = view.zoom + lensZoomOffset;
+
+    }
+
+
+    view.container.addEventListener(
+      "pointermove",
+      function(event) {
+
+        const rect =
+          view.container.getBoundingClientRect();
+
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+
+        lastLensPoint = { x, y };
+
+        moveLensTo(x, y);
+
+      }
+    );
+
+
+    view.container.addEventListener(
+      "pointerleave",
+      function() {
+
+        lensElement.style.visibility = "hidden";
+
+        lastLensPoint = null;
+
+      }
+    );
+
+
+    view.watch("zoom", function(zoom) {
+
+      if (lensReady) {
+        lensView.zoom = zoom + lensZoomOffset;
+      }
+
+    });
+
+
+    // =====================================================
+    // 7. D3 BAR CHART
+    // =====================================================
+
+    const width = 650;
+    const height = 440;
+
+    const margin = {
+      top: 35,
+      right: 25,
+      bottom: 122,
+      left: 65
+    };
+
+    const innerWidth =
+      width - margin.left - margin.right;
+
+    const innerHeight =
+      height - margin.top - margin.bottom;
+
+
+    const svg = d3.select("#chart")
+      .append("svg")
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("role", "img")
+      .attr("aria-label", "Comparison of indicators by wilaya");
+
+
+    const chartGroup = svg.append("g")
+      .attr(
+        "transform",
+        `translate(${margin.left},${margin.top})`
+      );
+
+
+    const xScale = d3.scaleBand()
+      .domain(data.map(d => d.wilaya))
+      .range([0, innerWidth])
+      .padding(0.22);
+
+
+    const yScale = d3.scaleLinear()
+      .range([innerHeight, 0]);
+
+
+    const xAxisGroup = chartGroup.append("g")
+      .attr("class", "axis")
+      .attr(
+        "transform",
+        `translate(0,${innerHeight})`
+      );
+
+
+    const yAxisGroup = chartGroup.append("g")
+      .attr("class", "axis");
+
+
+    const yAxisLabel = chartGroup.append("text")
+      .attr("class", "axis-label")
+      .attr("transform", "rotate(-90)")
+      .attr("x", -innerHeight / 2)
+      .attr("y", -48)
+      .attr("text-anchor", "middle");
+
+
+    const bars = chartGroup.selectAll(".bar")
+      .data(data)
+      .join("rect")
+      .attr("class", "bar")
+      .attr("x", d => xScale(d.wilaya))
+      .attr("width", xScale.bandwidth())
+      .attr("rx", 3)
+      .attr("fill", d => color(d.wilaya))
+      .on("click", function(event, d) {
+
+        selectWilaya(d.wilaya, true);
+
+      });
+
+
+    bars.append("title");
+
+    const barLabels = chartGroup.selectAll(".bar-label")
+      .data(data)
+      .join("text")
+      .attr("class", "bar-label")
+      .attr("text-anchor", "middle")
+      .attr("font-size", 10)
+      .attr("fill", "#344054");
+
+
+    // =====================================================
+    // 8. UPDATE BAR CHART
+    // =====================================================
+
+    function getMetricValue(d) {
+
+      return d[currentMetric];
+
+    }
+
+
+    function updateChart() {
+
+      const isPopulation =
+        currentMetric === "population";
+
+
+      const type = chartTypeSelect.value;
+
+      chartTitle.textContent = type === "pie"
+        ? (isPopulation ? "Population share by wilaya" : "Share of unemployed people by wilaya")
+        : (isPopulation ? "Population by wilaya" : "Unemployment by wilaya")
+          + (type === "bubble" ? " — bubble chart" : "");
+
+      xScale.domain(
+        [...data]
+          .sort((a, b) => getMetricValue(b) - getMetricValue(a))
+          .map(d => d.wilaya)
+      );
+
+      const fmt = v => isPopulation ? v.toFixed(2) : v.toFixed(1) + "%";
+
+
+      yAxisLabel.text(
+        isPopulation
+          ? "Population (millions)"
+          : "Unemployment (%)"
+      );
+
+
+      yScale
+        .domain([
+          0,
+          d3.max(data, getMetricValue) * 1.12
+        ])
+        .nice();
+
+
+      xAxisGroup.call(d3.axisBottom(xScale));
+
+
+      xAxisGroup.selectAll("text")
+        .attr("transform", "rotate(-40)")
+        .style("text-anchor", "end")
+        .attr("dx", "-0.6em")
+        .attr("dy", "0.2em");
+
+
+      yAxisGroup.call(
+        d3.axisLeft(yScale).ticks(6)
+      );
+
+
+      bars
+        .transition()
+        .duration(450)
+        .attr("x", d => xScale(d.wilaya))
+        .attr("y", d => yScale(getMetricValue(d)))
+        .attr(
+          "height",
+          d => innerHeight - yScale(getMetricValue(d))
+        );
+
+
+      barLabels
+        .text(d => fmt(getMetricValue(d)))
+        .transition()
+        .duration(450)
+        .attr("x", d => xScale(d.wilaya) + xScale.bandwidth() / 2)
+        .attr("y", d => yScale(getMetricValue(d)) - 6);
+
+      updateMarkerScale();
+      updateBubbles();
+      updatePie();
+
+      bars.select("title").text(d =>
+
+        `${d.wilaya}: ${getMetricValue(d)}` +
+        `${isPopulation ? " million" : "%"}`
+
+      );
+
+
+      updateSelection();
+
+    }
+
+
+    metricSelect.addEventListener(
+      "change",
+      function(event) {
+
+        currentMetric = event.target.value;
+
+        updateChart();
+
+      }
+    );
+
+
+    // =====================================================
+    // 9. SWITCH BETWEEN CHART TYPES
+    // =====================================================
+
+    chartTypeSelect.addEventListener(
+      "change",
+      function(event) {
+
+        const type = event.target.value;
+
+        const showPie = type === "pie";
+
+        const showBubble = type === "bubble";
+
+
+        chartContainer.hidden =
+          showPie || showBubble;
+
+        pieContainer.hidden =
+          !showPie;
+
+        bubbleContainer.hidden =
+          !showBubble;
+
+
+        if (showPie) {
+
+          chartTitle.textContent =
+            "Population distribution by wilaya";
+
+          chartHint.textContent =
+            "Share of total population (part-of-whole: unemployment rates do not add up, so the pie always shows population). Click a slice or legend item.";
+
+        }
+
+        else if (showBubble) {
+
+          chartTitle.textContent =
+            "Population by wilaya — bubble chart";
+
+          chartHint.textContent =
+            "Area = chosen indicator (position carries no meaning). Drag a bubble and release it to see it return; bubbles repel and cannot overlap.";
+
+          // Restart the simulation when the bubble chart becomes visible.
+          bubbleSimulation
+            .alpha(0.5)
+            .restart();
+
+        }
+
+        else {
+
+          updateChart();
+
+          chartHint.textContent =
+            "Move the pointer over the map to use the circular fisheye magnifier. Click a bar to select a wilaya.";
+
+        }
+
+
+        updateChart();
+
+      }
+    );
+
+    // =====================================================
+    // 10. D3 PIE CHART
+    // Always displays population.
+    // =====================================================
+
+    // Population, or number of unemployed people (population x rate)
+    // so that the parts still add up to a meaningful whole.
+    const pieValue = d =>
+      currentMetric === "population"
+        ? d.population
+        : d.population * d.unemployment / 100;
+
+    const pie = d3.pie()
+      .sort((a, b) => pieValue(b) - pieValue(a))
+      .value(pieValue);
+
+
+    const arc = d3.arc()
+      .innerRadius(0)
+      .outerRadius(116);
+
+
+    const pieSvg = d3.select("#pieChart")
+      .insert("svg", ":first-child")
+      .attr("viewBox", "0 0 300 300")
+      .attr("role", "img")
+      .attr("aria-label", "Population distribution by wilaya");
+
+
+    const pieGroup = pieSvg.append("g")
+      .attr("transform", "translate(150,150)");
+
+
+    const pieSlices = pieGroup.selectAll(".pie-slice")
+      .data(pie(data))
+      .join("path")
+      .attr("class", "pie-slice")
+      .attr("d", arc)
+      .attr("fill", d => color(d.data.wilaya))
+      .attr("stroke", "#ffffff")
+      .attr("stroke-width", 2)
+      .on("click", function(event, d) {
+
+        selectWilaya(d.data.wilaya, true);
+
+      });
+
+
+    const totalPopulation =
+      d3.sum(data, d => d.population);
+
+
+    pieSlices.append("title")
+      .text(d =>
+
+        `${d.data.wilaya}: ${d.data.population} million ` +
+        `(${(100 * d.data.population / totalPopulation).toFixed(1)}%)`
+
+      );
+
+
+    // PIE LEGEND
+
+    const legendItems = d3.select("#pieLegend")
+      .selectAll("button")
+      .data([...data].sort((a, b) => b.population - a.population))
+      .join("button")
+      .attr("type", "button")
+      .attr("class", "legend-item")
+      .on("click", function(event, d) {
+
+        selectWilaya(d.wilaya, true);
+
+      });
+
+
+    legendItems.append("span")
+      .attr("class", "legend-dot")
+      .style(
+        "background-color",
+        d => color(d.wilaya)
+      );
+
+
+    legendItems.append("span")
+      .attr("class", "legend-text")
+      .text(d => d.wilaya);
+
+
+    function updatePie() {
+
+      const isPop = currentMetric === "population";
+      const total = d3.sum(data, pieValue);
+      const share = d => (100 * pieValue(d) / total).toFixed(1);
+
+      pieSlices
+        .data(pie(data), d => d.data.wilaya)
+        .transition()
+        .duration(450)
+        .attrTween("d", function(d) {
+          const i = d3.interpolate(this._current || d, d);
+          this._current = i(1);
+          return t => arc(i(t));
+        });
+
+      pieSlices.select("title").text(d =>
+        isPop
+          ? `${d.data.wilaya}: ${d.data.population} million (${share(d.data)}%)`
+          : `${d.data.wilaya}: about ${Math.round(pieValue(d.data) * 1000)} thousand unemployed (${share(d.data)}%)`
+      );
+
+      legendItems
+        .data(
+          [...data].sort((a, b) => pieValue(b) - pieValue(a)),
+          d => d.wilaya
+        )
+        .order()
+        .select(".legend-text")
+        .text(d => `${d.wilaya} (${share(d)}%)`);
+
+      if (chartTypeSelect.value === "pie") {
+        chartHint.textContent = isPop
+          ? "Share of total population. Click a slice or legend item to select a wilaya."
+          : "Share of all unemployed people (population × unemployment rate), since rates alone cannot be added. Click a slice to select a wilaya.";
+      }
+
+    }
+
+
+    // =====================================================
+    // 11. FORCE-DIRECTED POPULATION BUBBLE CHART
+    // =====================================================
+
+    const bubbleWidth = 620;
+    const bubbleHeight = 430;
+
+
+    // Create SVG.
+
+    const bubbleSvg = d3.select("#bubbleChart")
+      .append("svg")
+      .attr(
+        "viewBox",
+        `0 0 ${bubbleWidth} ${bubbleHeight}`
+      )
+      .attr("role", "img")
+      .attr(
+        "aria-label",
+        "Force-directed bubble chart showing population by wilaya"
+      );
+
+
+    // Bubble radius proportional to population.
+
+    const bubbleRadius = d3.scaleSqrt()
+      .domain([0, d3.max(data, d => d.population)])
+      .range([0, 60]);
+
+
+    // Prepare bubble data.
+
+    const bubbleData = data.map((d, i) => ({
+
+      ...d,
+
+      r: bubbleRadius(d.population),
+
+      x: 95 + (i % 3) * 205,
+
+      y: 85 + Math.floor(i / 3) * 125
+
+    }));
+
+
+    // Container for bubbles.
+
+    const bubbleLayer = bubbleSvg.append("g");
+
+
+    // Create bubble groups.
+
+    const bubbles = bubbleLayer.selectAll("g")
+      .data(bubbleData, d => d.wilaya)
+      .join("g")
+      .attr("class", "bubble-node")
+      .attr(
+        "transform",
+        d => `translate(${d.x},${d.y})`
+      )
+      .style("cursor", "grab")
+      .on("click", (event, d) => {
+
+        selectWilaya(d.wilaya, true);
+
+      });
+
+
+    // Draw circles.
+
+    bubbles.append("circle")
+      .attr("class", "bubble")
+      .attr("r", d => d.r)
+      .attr("fill", d => color(d.wilaya))
+      .attr("stroke", "#ffffff")
+      .attr("stroke-width", 2);
+
+
+    // Add labels.
+
+    bubbles.append("text")
+      .attr("class", "bubble-label")
+      .style(
+        "font-size",
+        d => `${Math.max(9, Math.min(15, d.r / 2.8))}px`
+      )
+      .text(d => d.wilaya);
+
+
+    // Tooltips.
+
+    bubbles.append("title")
+      .text(d =>
+
+        `${d.wilaya}: ${d.population} million inhabitants`
+
+      );
+
+
+    const bubbleNodes =
+      bubbles.select("circle");
+
+
+    // -----------------------------------------------------
+    // FORCE SIMULATION
+    // -----------------------------------------------------
+
+    const bubbleSimulation = d3.forceSimulation(bubbleData)
+
+      // 1. REPULSION FORCE
+      // Creates a slight repulsion between bubbles.
+      .force(
+        "charge",
+        d3.forceManyBody().strength(-12)
+      )
+
+
+      // 2. CENTER FORCE
+      // Keeps the overall bubble group around the center.
+      .force(
+        "center",
+        d3.forceCenter(
+          bubbleWidth / 2,
+          bubbleHeight / 2
+        )
+      )
+
+
+      // 3. HORIZONTAL ATTRACTION
+      // Pulls every bubble toward the horizontal center.
+      .force(
+        "x",
+        d3.forceX(bubbleWidth / 2)
+          .strength(0.2)
+      )
+
+
+      // 4. VERTICAL ATTRACTION
+      // Pulls every bubble toward the vertical center.
+      .force(
+        "y",
+        d3.forceY(bubbleHeight / 2)
+          .strength(0.08)
+      )
+
+
+      // 5. COLLISION FORCE
+      // Prevents bubbles from overlapping.
+      .force(
+        "collide",
+        d3.forceCollide(d => d.r + 3)
+          .strength(0.9)
+          .iterations(3)
+      )
+
+
+      // Initial simulation energy.
+      .alpha(1)
+
+      .alphaDecay(0.025)
+
+
+      // Update the SVG at every simulation tick.
+      .on("tick", function() {
+
+        bubbles.attr(
+          "transform",
+          d => `translate(${d.x},${d.y})`
+        );
+
+      });
+
+
+    function updateBubbles() {
+
+      const isPop = currentMetric === "population";
+
+      bubbleRadius.domain([0, d3.max(data, getMetricValue)]);
+
+      bubbleData.forEach(d => { d.r = bubbleRadius(d[currentMetric]); });
+
+      bubbles.select("circle")
+        .transition()
+        .duration(450)
+        .attr("r", d => d.r);
+
+      bubbles.select("text")
+        .style("font-size", d => `${Math.max(9, Math.min(15, d.r / 2.8))}px`);
+
+      bubbles.select("title").text(d =>
+        `${d.wilaya}: ${d[currentMetric]}` +
+        `${isPop ? " million inhabitants" : "% unemployment"}`
+      );
+
+      bubbleSimulation.alpha(0.6).restart();
+
+    }
+
+
+    // -----------------------------------------------------
+    // DRAG BEHAVIOR
+    // -----------------------------------------------------
+
+    const dragBehavior = d3.drag()
+
+
+      // START DRAGGING
+      .on("start", function(event, d) {
+
+        // Restart simulation when dragging starts.
+        if (!event.active) {
+
+          bubbleSimulation
+            .alphaTarget(0.3)
+            .restart();
+
+        }
+
+
+        // Fix bubble at its current position.
+        d.fx = d.x;
+
+        d.fy = d.y;
+
+
+        // Visual feedback.
+        d3.select(this)
+          .style("cursor", "grabbing");
+
+      })
+
+
+      // DURING DRAGGING
+      .on("drag", function(event, d) {
+
+        // Bubble follows the mouse.
+        d.fx = event.x;
+
+        d.fy = event.y;
+
+      })
+
+
+      // END DRAGGING
+      .on("end", function(event, d) {
+
+        // Reduce simulation energy.
+        if (!event.active) {
+
+          bubbleSimulation.alphaTarget(0);
+
+        }
+
+
+        // Release the bubble.
+        // The forces can now move it freely again.
+        d.fx = null;
+
+        d.fy = null;
+
+
+        // Restore cursor.
+        d3.select(this)
+          .style("cursor", "grab");
+
+      });
+
+
+    // Apply drag behavior to bubble groups.
+
+    bubbles.call(dragBehavior);
+
+
+    // =====================================================
+    // 12. LINKED SELECTION
+    // MAP + BAR CHART + PIE CHART + BUBBLE CHART
+    // =====================================================
+
+
+    // Zoom to selected wilaya.
+
+    async function zoomToWilaya(wilayaName) {
+
+      const d = data.find(
+        item => item.wilaya === wilayaName
+      );
+
+      if (!d) return;
+
+
+      try {
+
+        await view.when();
+
+        await view.goTo({
+
+          center: [
+            d.longitude,
+            d.latitude
+          ],
+
+          zoom: 7
+
+        });
+
+      }
+
+      catch(error) {
+
+        if (error.name !== "AbortError") {
+
+          console.error(
+            "Cannot zoom:",
+            error
+          );
+
+        }
+
+      }
+
+    }
+
+
+    // Select a wilaya.
+
+    function selectWilaya(
+      wilayaName,
+      shouldZoom = false
+    ) {
+
+      selectedWilaya = wilayaName === selectedWilaya ? null : wilayaName;
+
+      updateSelection();
+
+      if (shouldZoom) {
+
+        if (selectedWilaya) {
+          zoomToWilaya(selectedWilaya);
+        } else {
+          view.goTo({ center: [3, 35.5], zoom: 4.7 }).catch(() => {});
+        }
+
+      }
+
+    }
+
+
+    // Update selection in all visualizations.
+
+    function updateSelection() {
+
+
+      // A. UPDATE MAP MARKERS
+
+      data.forEach(function(d) {
+
+        const marker =
+          graphicByWilaya.get(d.wilaya);
+
+        if (marker) {
+
+          marker.symbol = createMarkerSymbol(
+            d.wilaya,
+            d.wilaya === selectedWilaya
+          );
+
+        }
+
+
+        const lensMarker =
+          lensGraphicByWilaya.get(d.wilaya);
+
+        if (lensMarker) {
+
+          lensMarker.symbol = createMarkerSymbol(
+            d.wilaya,
+            d.wilaya === selectedWilaya
+          );
+
+        }
+
+      });
+
+
+      // B. UPDATE PIE CHART
+
+      pieSlices
+        .classed(
+          "selected",
+          d => d.data.wilaya === selectedWilaya
+        )
+        .attr(
+          "stroke",
+          d => d.data.wilaya === selectedWilaya
+            ? "#182230"
+            : "#ffffff"
+        )
+        .attr(
+          "stroke-width",
+          d => d.data.wilaya === selectedWilaya
+            ? 4
+            : 2
+        )
+        .style(
+          "opacity",
+          d => !selectedWilaya ||
+               d.data.wilaya === selectedWilaya
+                ? 1
+                : 0.55
+        );
+
+
+      // C. UPDATE BUBBLE CHART
+
+      bubbleNodes
+        .classed(
+          "selected",
+          d => d.wilaya === selectedWilaya
+        )
+        .style(
+          "opacity",
+          d => !selectedWilaya ||
+               d.wilaya === selectedWilaya
+                ? 1
+                : 0.55
+        );
+
+
+      // D. UPDATE BAR CHART
+
+      bars
+        .classed(
+          "selected",
+          d => d.wilaya === selectedWilaya
+        )
+        .style(
+          "opacity",
+          d => !selectedWilaya ||
+               d.wilaya === selectedWilaya
+                ? 1
+                : 0.55
+        );
+
+
+      // E. UPDATE PIE LEGEND
+
+      legendItems.classed(
+        "selected",
+        d => d.wilaya === selectedWilaya
+      );
+
+
+      // F. UPDATE SELECTION MESSAGES
+
+      const sel = data.find(d => d.wilaya === selectedWilaya);
+
+      const message = sel
+        ? `Selected wilaya: ${sel.wilaya} — population ${sel.population} million, unemployment ${sel.unemployment}%`
+        : "Selected wilaya: none";
+
+
+      mapSelection.textContent = message;
+
+      selectionInfo.textContent = message;
+
+    }
+
+
+    // =====================================================
+    // 13. MAP CLICK EVENT
+    // =====================================================
+
+    view.on("click", async function(event) {
+
+      const hit = await view.hitTest(event);
+
+      const result = hit.results.find(function(item) {
+
+        return item.graphic &&
+               item.graphic.layer === graphicsLayer;
+
+      });
+
+
+      if (result) {
+
+        selectWilaya(result.graphic.attributes.wilaya, true);
+
+      }
+
+    });
+
+
+    // =====================================================
+    // 14. INITIALIZE APPLICATION
+    // =====================================================
+
+    updateChart();
+
+
+    view.when(function() {
+
+      console.log("ArcGIS map is ready.");
+
+      console.log(
+        "Number of wilayas loaded:",
+        data.length
+      );
+
+    });
+
+  </script>
+
+</body>
+</html>
